@@ -163,7 +163,8 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 **Entry names:**
 
 - Tar entry names are relative to the model root directory into which the layer is extracted. A leading `./` and a trailing `/` are ignored, and an entry that then names the model root itself is ignored.
-- A consumer MUST reject the layer, rather than silently skip the entry, if an entry name is absolute, or contains a `..` component, an empty component (such as `a//b`), a `.` component (other than the leading `./`), a backslash, or a colon (such as a drive letter prefix). In short, anything that could be written outside the model root MUST fail the layer.
+- A consumer MUST reject the layer, rather than silently skip the entry, if an entry name is absolute, or contains a `..` component, an empty component (such as `a//b`), or a `.` component (other than the leading `./`). In short, anything that could be written outside the model root MUST fail the layer.
+- A consumer MAY also reject an entry name that it cannot safely represent on the target filesystem, such as one containing a backslash or colon on Windows.
 - Entries MUST be validated before any data is written for them, and a rejected layer MUST NOT leave files outside the model root.
 
 **Entry types:**
@@ -175,7 +176,7 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 **File permissions:**
 
 - Consumers SHOULD NOT apply setuid, setgid or sticky bits, and SHOULD NOT apply the `uid` and `gid` of the archive.
-- Extracting regular files with mode `0755` if the archive sets any executable bit and `0644` otherwise is RECOMMENDED. Setting the mode explicitly, rather than relying on the process `umask`, keeps the result readable by other users.
+- Consumers MUST honor the deployment's permission policy, including a restrictive `umask`, and MUST NOT widen the permissions recorded in the archive. A shared model cache can opt into broader access explicitly.
 - This does not conflict with [File Attributes](#file-attributes), which governs what packagers include in a layer, not what consumers apply.
 
 **Compression:**
@@ -184,8 +185,8 @@ This section gives guidance to consumers (container runtimes, volume drivers, mo
 
 **Raw layers:**
 
-- For `.raw` layers there is no archive: the blob is the file itself. Its destination, relative to the model root, is given by the `org.cncf.model.filepath` annotation (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)).
-- The annotation value is untrusted and is subject to the same path requirements as a tar entry name. A layer whose annotation is unsafe MUST NOT be written to the model root.
+- For `.raw` layers there is no archive: the blob is the file itself. If the layer has the optional `org.cncf.model.filepath` annotation (see [Layer Annotation Keys](./annotations.md#layer-annotation-keys)), it gives the destination relative to the model root. How a consumer names a layer without that annotation is up to the consumer.
+- Any annotation-derived destination is untrusted. A consumer MUST validate it against the same path requirements as a tar entry name, and MUST NOT write a layer whose destination is unsafe to the model root.
 
 **Atomicity:**
 
